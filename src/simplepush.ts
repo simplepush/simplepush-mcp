@@ -543,7 +543,7 @@ export function failureText(status: number, body: string): string {
       return "The credential was rejected — invalid, revoked, not for this backend, or not allowed this operation.";
     case 403:
       return body.includes("subscription_required")
-        ? "The task, event and submission query endpoints need a Simplepush subscription. Sending, asking, waiting for answers and the live event stream stay free."
+        ? "Search and filtering by tag, topic or person need a Simplepush subscription. Without one the task, event, submission, photo and file listings reach back seven days; sending, asking, waiting for answers and the live event stream stay free."
         : body.includes("insufficient_scope")
           ? "The credential does not carry the scope this needs ('read' for queries, 'files:read' for downloads)."
           : "Not allowed: the object does not belong to this account.";
