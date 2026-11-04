@@ -69,9 +69,9 @@ type SubmissionView = {
   createdAt: string;
   by?: Person;
   text?: string;
-  photo?: FileRef;
-  file?: FileRef;
-  audio?: FileRef & { durationSeconds?: number };
+  photos?: FileRef[];
+  files?: FileRef[];
+  audios?: (FileRef & { durationSeconds?: number })[];
   location?: LocationWire;
 };
 export type SubmissionsResult = { submissions: SubmissionView[] } & PageTail;
@@ -304,14 +304,19 @@ export async function querySubmissions(sp: Simplepush, args: QuerySubmissionsArg
     const d = await decryptSubmission(entry.submission, await sp.keyring(), entry.encryption);
     undecryptable += d.undecryptable;
     const s = d.value;
+    const photos = s.photos ?? [];
+    const files = s.files ?? [];
+    const audios = s.audios ?? [];
     submissions.push({
       submissionId: s.id,
       createdAt: s.createdAt,
       ...(entry.actor !== undefined ? { by: person(entry.actor) } : {}),
       ...(s.body?.value !== undefined ? { text: s.body.value } : {}),
-      ...(s.photo ? { photo: fileRef(s.photo) } : {}),
-      ...(s.file ? { file: fileRef(s.file) } : {}),
-      ...(s.audio ? { audio: { ...fileRef(s.audio), ...(s.audio.durationSeconds !== undefined ? { durationSeconds: s.audio.durationSeconds } : {}) } } : {}),
+      ...(photos.length > 0 ? { photos: photos.map(fileRef) } : {}),
+      ...(files.length > 0 ? { files: files.map(fileRef) } : {}),
+      ...(audios.length > 0
+        ? { audios: audios.map((a) => ({ ...fileRef(a), ...(a.durationSeconds !== undefined ? { durationSeconds: a.durationSeconds } : {}) })) }
+        : {}),
       ...(s.location !== undefined ? { location: trim(s.location) as LocationWire } : {}),
     });
   }

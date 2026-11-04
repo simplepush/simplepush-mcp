@@ -777,7 +777,7 @@ export function buildServer(sp: Simplepush, config: SharedConfig, granted?: Read
         file_id: z
           .string()
           .min(1)
-          .describe("An answer's inputId (inp_) from send_task, get_task_answer or get_task; a reply's photo/file/audio id (rfl_) from get_task or query_events; a submission's photo/file/audio id (sbf_) from query_submissions."),
+          .describe("An answer's inputId (inp_) from send_task, get_task_answer or get_task; a reply's photo/file/audio id (rfl_) from get_task or query_events; an id (sbf_) from a submission's photos/files/audios in query_submissions."),
       }),
     },
     async ({ scope_id, file_id }) => {
