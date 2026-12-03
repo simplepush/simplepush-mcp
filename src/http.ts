@@ -1,8 +1,7 @@
-import { createServer, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 
-import { createMcpHandler } from "@modelcontextprotocol/server";
-import { toWebRequest } from "@modelcontextprotocol/node";
-import { Readable } from "node:stream";
+import { createMcpHandler, type AuthInfo } from "@modelcontextprotocol/server";
+import { toNodeHandler } from "@modelcontextprotocol/node";
 
 import { OrgClient } from "@simplepush/sdk";
 
@@ -62,6 +61,7 @@ export function main(): void {
     // above still guards a direct call for an unlisted tool.
     return buildServer(sp, config, new Set(ctx.authInfo?.scopes ?? []));
   });
+  const serveMcp = toNodeHandler(handler, { onerror: (err) => console.error(err) });
 
 
   const server = createServer((req, res) => {
@@ -119,37 +119,17 @@ export function main(): void {
         const tool = calledTool(parsed);
         if (tool && TOOL_SCOPES[tool]) requireScope(principal, TOOL_SCOPES[tool] as string, config);
 
-        // Hand-wired rather than `toNodeHandler`, because that adapter takes
-        // `parsedBody` positionally and has no way to pass `authInfo` — and
-        // authInfo is the whole point: the SDK performs no token verification
-        // of its own, it consumes what we validated.
-        const request = await toWebRequest(req, parsed);
-        const response = await handler.fetch(request, {
-          authInfo: {
-            token: principal.accessToken,
-            clientId: principal.subject ?? "unknown",
-            scopes: [...principal.scopes],
-            resource: new URL(config.canonicalUri),
-            extra: { accountType: principal.accountType },
-          },
-        });
-
-        const headers: Record<string, string> = {};
-        response.headers.forEach((v, k) => {
-          headers[k] = v;
-        });
-        res.writeHead(response.status, headers);
-        if (response.body) {
-          // Streams SSE incrementally; a plain JSON body just flushes once.
-          await new Promise<void>((resolve, reject) => {
-            Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0])
-              .on("error", reject)
-              .on("end", resolve)
-              .pipe(res);
-          });
-        } else {
-          res.end();
-        }
+        // The adapter ends the response stream when the client disconnects.
+        // A `subscriptions/listen` stream has no other end, so without that
+        // every abandoned one stays open and queues keep-alives forever.
+        (req as IncomingMessage & { auth?: AuthInfo }).auth = {
+          token: principal.accessToken,
+          clientId: principal.subject ?? "unknown",
+          scopes: [...principal.scopes],
+          resource: new URL(config.canonicalUri),
+          extra: { accountType: principal.accountType },
+        };
+        await serveMcp(req, res, parsed);
       } catch (err) {
         if (res.headersSent) {
           res.end();
